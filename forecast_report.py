@@ -87,9 +87,11 @@ def figures(payload, root):
         fig.savefig(root/"horizon-comparison.png",dpi=160);plt.close(fig)
         fig, axes = plt.subplots(3,1,figsize=(11,7.3),sharex=True)
         fig.subplots_adjust(left=.12,right=.94,top=.81,bottom=.14,hspace=.32)
+        deltas=[abs(d["common_model_mae"]-d["persistence_mae"]) for h in (1,6,24) for d in hs[str(h)]["days"] if d["persistence_mae"] is not None]
+        limit=max(.25, np.ceil(max(deltas,default=0)*4)/4)
         fig.text(.065,.95,"ERROR ON MATCHED REFERENCE HOURS",fontsize=10,weight="bold",color="#58626b")
         fig.text(.065,.89,"When does the sensor model beat persistence?",fontsize=23,weight="bold")
-        fig.text(.065,.85,"Daily mean absolute error on hours where both methods can be evaluated.",fontsize=10,color="#58626b")
+        fig.text(.065,.85,"Daily difference in mean absolute error (mg/m³) on hours where both methods can be evaluated.",fontsize=10,color="#58626b")
         for ax,h in zip(axes,(1,6,24)):
             d=pd.DataFrame(hs[str(h)]["days"]).set_index("date")
             d.index=pd.to_datetime(d.index)
@@ -97,9 +99,9 @@ def figures(payload, root):
             delta=d.common_model_mae-d.persistence_mae
             ax.axhline(0,color="#737b80",lw=.8)
             ax.bar(delta.index,delta,width=.82,color=[colors[0] if x<0 else colors[1] for x in delta.fillna(0)])
-            ax.set_ylabel(f"{h}h");ax.grid(axis="y",color="#e1e4e6");ax.set_axisbelow(True)
+            ax.set_ylabel(f"{h}h");ax.set_ylim(-limit,limit);ax.grid(axis="y",color="#e1e4e6");ax.set_axisbelow(True)
             ax.spines["left"].set_visible(False)
-        fig.text(.065,.045,"Negative values: sensor model has lower error. Positive values: persistence has lower error. Gaps: no matched hours.",fontsize=9,color="#58626b")
+        fig.text(.065,.045,"Negative values: sensor model has lower error. Positive values: persistence has lower error. Gaps: no matched hours. Shared vertical scale.",fontsize=9,color="#58626b")
         fig.savefig(root/"daily-persistence.png",dpi=160);plt.close(fig)
 
 
@@ -120,10 +122,10 @@ TEMPLATE = """<!doctype html>
 const D=JSON.parse(document.getElementById("payload").textContent),el=id=>document.getElementById(id),ns="http://www.w3.org/2000/svg",hour=3600000,day=24*hour;
 const all=Object.values(D.horizons).flatMap(h=>h.rows), min=Math.min(...all.map(r=>Date.parse(r.t+"Z"))),max=Math.max(...all.map(r=>Date.parse(r.t+"Z"))),origin=Math.floor(min/day)*day;
 const low=Math.min(0,Math.floor(Math.min(...all.map(r=>Math.min(r.o,r.p))))),high=Math.max(low+1,Math.ceil(Math.max(...all.map(r=>Math.max(r.o,r.p))))),err=Math.max(1,Math.ceil(Math.max(...all.map(r=>Math.abs(r.p-r.o))))),dailyMax=Math.max(1,Math.ceil(Math.max(...Object.values(D.horizons).flatMap(h=>h.days.map(d=>d.mae)))));
-const date=t=>new Date(t).toISOString().slice(0,10),fmt=v=>v.toFixed(3);
+const date=t=>new Date(t).toISOString().slice(0,10),short=t=>new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(t)),fmt=v=>v.toFixed(3);
 function svg(tag,a,t){const n=document.createElementNS(ns,tag);Object.entries(a).forEach(([k,v])=>n.setAttribute(k,String(v)));if(t!==undefined)n.textContent=t;return n;}
 function node(tag,t){const n=document.createElement(tag);n.textContent=t;return n;}
-let h="1",week=0;for(let i=0;origin+i*7*day<=max;i++){const o=node("option",date(origin+i*7*day)+" – "+date(Math.min(max,origin+(i*7+6)*day)));o.value=i;el("week").append(o);}
+let h="1",week=0;for(let i=0;origin+i*7*day<=max;i++){const o=node("option",short(origin+i*7*day)+" – "+short(Math.min(max,origin+(i*7+6)*day)));o.value=i;el("week").append(o);}
 function line(root,x1,y1,x2,y2,stroke,dash=""){root.append(svg("line",{x1,y1,x2,y2,stroke,"stroke-dasharray":dash}));}
 function series(root,rows,X,Y,value,color,dash=""){let path="",last=null;for(const r of rows){const t=Date.parse(r.t+"Z");path+=(last!==null&&t-last===hour?"L":"M")+X(t)+" "+Y(value(r))+" ";last=t;}root.append(svg("path",{d:path,fill:"none",stroke:color,"stroke-width":1.6,"stroke-dasharray":dash,"stroke-linejoin":"round"}));}
 function draw(){const g=D.horizons[h],start=origin+week*7*day,end=start+7*day,rows=g.rows.filter(r=>{const t=Date.parse(r.t+"Z");return t>=start&&t<end;});el("window-label").textContent=date(start)+" to "+date(Math.min(max,end-hour))+" · "+g.model.replaceAll("_"," ");const root=el("trace"),w=root.clientWidth,H=root.clientHeight,l=43,r=11,t=20,b=H-25,mid=t+(b-t)*.62,resTop=mid+30,X=v=>l+(v-start)*(w-l-r)/(end-start),Y=v=>t+(high-v)*(mid-t)/(high-low),E=v=>resTop+(err-v)*(b-resTop)/(2*err);root.setAttribute("viewBox","0 0 "+w+" "+H);root.replaceChildren();
