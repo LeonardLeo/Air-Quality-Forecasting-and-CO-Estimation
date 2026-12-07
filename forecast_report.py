@@ -4,6 +4,7 @@ All timestamps are from the historical test period, not live forecasts.
 """
 import argparse
 import json
+import hashlib
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -15,6 +16,8 @@ from forecast import HORIZONS, TARGET, load_data, source_path
 
 def build_payload(root, source):
     metrics = json.loads((root / "metrics.json").read_text())
+    if hashlib.sha256(source.read_bytes()).hexdigest() != metrics["sha256"]:
+        raise ValueError("Source fingerprint differs from forecast run")
     frame, _ = load_data(source)
     result = {}
     for h in HORIZONS:
@@ -41,6 +44,13 @@ def build_payload(root, source):
                          "common_n": len(common),
                          "common_model_mae": float(common.absolute.mean()) if len(common) and h else None,
                          "persistence_mae": float((common.persistence-common.observed).abs().mean()) if len(common) and h else None})
+        if h and report.get("persistence_comparison"):
+            common = p[p.persistence.notna()]
+            matched = report["persistence_comparison"]
+            if (len(common) != matched["persistence"]["n"] or
+                    not np.isclose(common.absolute.mean(), matched["sensor_model"]["mae"]) or
+                    not np.isclose((common.persistence-common.observed).abs().mean(), matched["persistence"]["mae"])):
+                raise ValueError("Saved persistence comparison does not reconcile")
         result[str(h)] = {"model": report["selected"], "test": report["test"],
                           "median": report["test_median"], "matched": report.get("persistence_comparison"),
                           "days": days, "rows": [{"t": r.target_time.isoformat(),
@@ -109,7 +119,7 @@ TEMPLATE = """<!doctype html>
 "use strict";
 const D=JSON.parse(document.getElementById("payload").textContent),el=id=>document.getElementById(id),ns="http://www.w3.org/2000/svg",hour=3600000,day=24*hour;
 const all=Object.values(D.horizons).flatMap(h=>h.rows), min=Math.min(...all.map(r=>Date.parse(r.t+"Z"))),max=Math.max(...all.map(r=>Date.parse(r.t+"Z"))),origin=Math.floor(min/day)*day;
-const low=Math.min(0,Math.floor(Math.min(...all.map(r=>Math.min(r.o,r.p))))),high=Math.ceil(Math.max(...all.map(r=>Math.max(r.o,r.p)))),err=Math.max(1,Math.ceil(Math.max(...all.map(r=>Math.abs(r.p-r.o))))),dailyMax=Math.max(1,Math.ceil(Math.max(...Object.values(D.horizons).flatMap(h=>h.days.map(d=>d.mae)))));
+const low=Math.min(0,Math.floor(Math.min(...all.map(r=>Math.min(r.o,r.p))))),high=Math.max(low+1,Math.ceil(Math.max(...all.map(r=>Math.max(r.o,r.p))))),err=Math.max(1,Math.ceil(Math.max(...all.map(r=>Math.abs(r.p-r.o))))),dailyMax=Math.max(1,Math.ceil(Math.max(...Object.values(D.horizons).flatMap(h=>h.days.map(d=>d.mae)))));
 const date=t=>new Date(t).toISOString().slice(0,10),fmt=v=>v.toFixed(3);
 function svg(tag,a,t){const n=document.createElementNS(ns,tag);Object.entries(a).forEach(([k,v])=>n.setAttribute(k,String(v)));if(t!==undefined)n.textContent=t;return n;}
 function node(tag,t){const n=document.createElement(tag);n.textContent=t;return n;}
