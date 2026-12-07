@@ -101,9 +101,10 @@ def run(path,out):
     for ax,h in zip(axes.flat,HORIZONS):
         result,pred=evaluate(frame,h); report['horizons'][str(h)]=result
         pred.to_csv(out/f'predictions_{h}h.csv',index=False)
-        sub=pred.head(168)
-        ax.plot(sub.target_time,sub.observed,label='Observed',color='#273c4a',linewidth=1.2)
-        ax.plot(sub.target_time,sub.predicted,label='Predicted',color='#147d74',linewidth=1.2)
+        sub=pred.head(168).set_index('target_time')
+        sub=sub.reindex(pd.date_range(sub.index.min(),sub.index.max(),freq='h'))
+        ax.plot(sub.index,sub.observed,label='Observed',color='#273c4a',linewidth=1.2)
+        ax.plot(sub.index,sub.predicted,label='Predicted',color='#147d74',linewidth=1.2)
         ax.set(title='Same-hour estimation' if h==0 else f'{h}-hour forecast',ylabel='CO (mg/m³)')
         ax.tick_params(axis='x',rotation=20); ax.legend(fontsize=8)
     fig.savefig(out/'forecast_examples.png',dpi=160); plt.close(fig)
