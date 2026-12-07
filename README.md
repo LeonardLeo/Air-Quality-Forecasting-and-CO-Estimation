@@ -20,6 +20,23 @@ python forecast.py
 
 The workflow generates input fingerprints, validation and test metrics, timestamp-aligned predictions and forecast charts in `results/`. Existing coursework scripts and notebooks remain in their original locations.
 
+## Measured results
+
+The [original-data validation](https://github.com/LeonardLeo/Air-Quality-Forecasting-and-CO-Estimation/actions/runs/47778807159) used a chronological test period starting 5 February 2005. The selected configuration for each horizon was chosen by validation MAE.
+
+| Horizon | Selected model | Test rows | MAE (mg/m³) | RMSE (mg/m³) | R² | Median baseline MAE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Same hour | Ridge | 1,298 | 0.2893 | 0.4197 | 0.8897 | 0.9745 |
+| 1 hour | Ridge | 1,297 | 0.4453 | 0.6198 | 0.7590 | 0.9736 |
+| 6 hours | Histogram gradient boosting | 1,292 | 0.7102 | 0.9679 | 0.4081 | 0.9681 |
+| 24 hours | Ridge | 1,274 | 0.7634 | 0.9885 | 0.3747 | 0.9608 |
+
+![Held-out model comparison](docs/horizon-comparison.svg)
+
+On the subset with contemporaneous reference CO measurements, persistence MAE was 0.5074, 1.3421 and 0.7391 for the 1-, 6- and 24-hour horizons, respectively. Corresponding sensor-model MAE was 0.4476, 0.7097 and 0.7651. At 24 hours the sensor model reduced RMSE but did not beat persistence on MAE. This is an important limitation for future model development.
+
+The analysis used the original CSV with SHA-256 `5827716f86b079533ddc335b557aa6f447730d9f1874b50a7f25c1de2b0d27fa`.
+
 ## Interpretation
 
 Same-hour estimation is not forecasting. The experimental AQI categories in the original coursework are not an official regulatory index or health guidance. Results from one historical monitoring site cannot establish accuracy in other cities or on modern sensors.
