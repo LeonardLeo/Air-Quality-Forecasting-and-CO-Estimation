@@ -29,4 +29,17 @@ class Tests(unittest.TestCase):
             result=run(p,Path(tmp)/'results'); self.assertEqual(set(result['horizons']),{'0','1','6','24'}); self.assertTrue((Path(tmp)/'results/forecast_examples.png').is_file())
             for h in (0,1,6,24):
                 pred=pd.read_csv(Path(tmp)/'results'/f'predictions_{h}h.csv'); self.assertTrue(((pd.to_datetime(pred.target_time)-pd.to_datetime(pred.issue_time))==pd.Timedelta(hours=h)).all()); self.assertTrue(np.isfinite(pred.predicted).all())
+            from forecast_report import build_payload, render, figures
+            root=Path(tmp)/'results'
+            payload=build_payload(root,p)
+            self.assertEqual(len(payload["horizons"]["24"]["rows"]),result["horizons"]["24"]["test"]["n"])
+            self.assertTrue(all(0 < d["n"] <= 24 for d in payload["horizons"]["24"]["days"]))
+            self.assertNotIn("__DATA__",render(payload))
+            figures(payload,root)
+            self.assertTrue((root/"horizon-comparison.png").is_file())
+            self.assertTrue((root/"daily-persistence.png").is_file())
+            broken=pd.read_csv(root/"predictions_6h.csv")
+            broken.loc[0,"observed"]+=1
+            broken.to_csv(root/"predictions_6h.csv",index=False)
+            with self.assertRaises(ValueError): build_payload(root,p)
 if __name__=='__main__':unittest.main()
