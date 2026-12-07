@@ -24,6 +24,7 @@ with sync_playwright() as p:
         page.goto((root/"report.html").as_uri())
         expect(page.locator("#trace path")).to_have_count(3)
         assert page.locator("#week option").count()>1
+        assert all(len(label)<20 for label in page.locator("#week option").all_text_contents())
         for horizon in ("0","1","6","24"):
             page.locator(f'[data-h="{horizon}"]').click()
             expect(page.locator("#window-stats .stat b").last).to_have_text(f'{data["horizons"][horizon]["test"]["mae"]:.3f}')
@@ -40,7 +41,7 @@ with sync_playwright() as p:
                 (root/f"report_{name}_24h.jpg").write_bytes(shot)
                 emit(f"report_{name}_24h",shot)
         page.locator('[data-h="1"]').click()
-        page.locator("#week").select_option("0")
+        page.locator("#week").select_option("2")
         shot=page.screenshot(full_page=True,type="jpeg",quality=85)
         (root/f"report_{name}_1h.jpg").write_bytes(shot)
         emit(f"report_{name}_1h",shot)
