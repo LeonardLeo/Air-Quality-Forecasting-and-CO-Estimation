@@ -1,41 +1,42 @@
-## Air Quality Prediction and AQI Development in a Polluted Italian City
+# Air Quality Forecasting and CO Estimation
 
-**Introduction:**
+A machine-learning investigation of hourly carbon monoxide (CO) concentrations using environmental sensor and meteorological data collected at an Italian monitoring site. It compares estimates of current CO with forecasts one, six and 24 hours ahead.
 
-Air pollution poses a significant threat to public health globally. This project tackles the air pollution challenge in a heavily polluted city in Italy by focusing on two key tasks:
+## Source data
 
-**1. Predicting Carbon Monoxide (CO) Concentration:**
+The original CSV is retained at `Predicting CO Concentration/AirQuality.csv`. Source: De Vito, S., [Air Quality, UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/360/air+quality). The original file contains 9,357 hourly records from 10 March 2004 to 4 April 2005, with no duplicate or missing timestamps. CO has 1,672 missing reference readings; each of the eight sensor and meteorological predictors has 366 missing readings. The missing-value code -200 is converted to missing data. Reference targets are never imputed.
 
-* We develop a robust model to predict the hourly average CO concentration using machine learning regression techniques based on environmental data and meteorological factors.
-* This prediction allows for informed decision-making related to public health and air quality management.
+## Method
 
-**2. Defining an Air Quality Index (AQI):**
+Sensor measurements at issue time, historical lags, trailing averages and cyclical calendar features are used to estimate or forecast CO. The split is chronological (70/15/15) with a horizon-aware embargo on target timestamps. Median, ridge and histogram gradient boosting models are compared on validation MAE, after which the selected model is refitted on training and validation data and evaluated on the held-out period. A persistence comparator is reported on common eligible rows where the current reference CO reading is available. The fitted models themselves do not use ground-truth pollutant measurements as predictors.
 
-* We create a user-friendly AQI specifically tailored for the city, providing a clear and concise assessment of overall air quality based on multiple pollutants.
-* This AQI empowers citizens to make informed decisions about their health and activities based on real-time air quality information.
+## Run
 
-**Data and Methodology:**
+```bash
+python -m pip install -r requirements.txt
+python -m unittest -v test_forecast
+python forecast.py
+```
 
-* We leverage a dataset containing hourly average concentrations of various air pollutants and meteorological factors within the city.
-* For CO prediction, we employ feature engineering and advanced regression algorithms like XGBoost to achieve high accuracy.
-* For AQI development, we analyze the relationships between individual pollutants and their combined impact on health, establishing a scoring system with clear air quality categories.
+The workflow generates input fingerprints, validation and test metrics, timestamp-aligned predictions and forecast charts in `results/`. Existing coursework scripts and notebooks remain in their original locations.
 
-**Results and Impact:**
+## Measured results
 
-* The CO prediction model achieves high accuracy and generalizability, enabling reliable forecasting of air quality.
-* The user-friendly AQI effectively communicates air quality to the public, promoting informed decision-making and potentially improving health outcomes.
-* Our work contributes to improved air quality management strategies and public awareness campaigns, ultimately leading to a healthier living environment for the city's residents.
+The [original-data validation](https://github.com/LeonardLeo/Air-Quality-Forecasting-and-CO-Estimation/actions/runs/47778807159) used a chronological test period starting 5 February 2005. The selected configuration for each horizon was chosen by validation MAE.
 
-**Future Work:**
+| Horizon | Selected model | Test rows | MAE (mg/m³) | RMSE (mg/m³) | R² | Median baseline MAE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Same hour | Ridge | 1,298 | 0.2893 | 0.4197 | 0.8897 | 0.9745 |
+| 1 hour | Ridge | 1,297 | 0.4453 | 0.6198 | 0.7590 | 0.9736 |
+| 6 hours | Histogram gradient boosting | 1,292 | 0.7102 | 0.9679 | 0.4081 | 0.9681 |
+| 24 hours | Ridge | 1,274 | 0.7634 | 0.9885 | 0.3747 | 0.9608 |
 
-* We plan to integrate real-time data into the CO prediction model for continuous updates and improved air quality monitoring.
-* We aim to refine and validate the AQI based on user feedback and expert evaluation, ensuring its effectiveness and ease of understanding.
-* We envision developing user-friendly interfaces for visualizing CO predictions and the AQI, further empowering citizens to take action for cleaner air.
+![Held-out model comparison](docs/horizon-comparison.svg)
 
-**Collaboration:**
+On the subset with contemporaneous reference CO measurements, persistence MAE was 0.5074, 1.3421 and 0.7391 for the 1-, 6- and 24-hour horizons, respectively. Corresponding sensor-model MAE was 0.4476, 0.7097 and 0.7651. At 24 hours the sensor model reduced RMSE but did not beat persistence on MAE. This is an important limitation for future model development.
 
-We welcome collaboration with stakeholders like city authorities and environmental organizations to implement the CO prediction model and AQI for air quality management and public awareness campaigns.
+The analysis used the original CSV with SHA-256 `5827716f86b079533ddc335b557aa6f447730d9f1874b50a7f25c1de2b0d27fa`.
 
-**By contributing to cleaner air and improved public health, this project aims to leave a positive impact on the polluted Italian city and its residents.**
+## Interpretation
 
-**This README file provides a concise overview of the project. For a more detailed description, please refer to the individual notebooks and reports within the repository.**
+Same-hour estimation is not forecasting. The experimental AQI categories in the original coursework are not an official regulatory index or health guidance. Results from one historical monitoring site cannot establish accuracy in other cities or on modern sensors.
