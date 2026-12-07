@@ -1,8 +1,8 @@
 # Air Quality Forecasting and CO Estimation
 
-I originally worked on this project to estimate carbon monoxide concentrations from air quality sensor readings. I also developed an experimental air quality index and explored how binning the data affected the models.
+I wanted to see whether air quality sensor readings could be used to estimate carbon monoxide concentrations, and how far ahead those readings could support a useful forecast. I compared same-hour estimates with forecasts made one, six and 24 hours in advance.
 
-I returned to the CO problem to see how far ahead I could make a useful prediction. The current analysis compares estimates for the same hour with forecasts made one, six and 24 hours in advance.
+The project also explores an experimental air quality index and how binning the data affects classification models.
 
 ## Forecasting CO concentrations
 
@@ -66,7 +66,7 @@ The features include the sensor and weather readings available when a forecast i
 
 I split the data chronologically into training, validation and test periods (70%, 15% and 15%). For each horizon, training and validation rows are excluded if their target timestamps reach the following period. Model selection uses validation MAE; the chosen model is refitted using the eligible training and validation rows. The test period starts on 5 February 2005.
 
-The original notebooks and coursework scripts, including the experimental AQI classification work, are retained in their respective folders. The coursework index is not an official air quality index. The current results are based on one historical site and do not establish how well these models would work elsewhere.
+The notebooks and scripts for the experimental AQI classification are in their respective project folders. The experimental index is not an official air quality index. The forecasting results are based on one historical site and do not establish how well these models would work elsewhere.
 
 ## Run the analysis
 
