@@ -13,6 +13,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 
 ROOT = Path(__file__).resolve().parent
 TARGET = 'CO(GT)'
@@ -97,16 +98,32 @@ def evaluate(frame,horizon):
 def run(path,out):
     frame,info=load_data(path); out.mkdir(parents=True,exist_ok=True)
     report={'data':info,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'horizons':{}}
-    fig,axes=plt.subplots(2,2,figsize=(11,7),constrained_layout=True)
+    fig,axes=plt.subplots(4,1,figsize=(11,8.6),sharex=True)
+    fig.subplots_adjust(left=.12,right=.96,top=.82,bottom=.10,hspace=.30)
+    fig.text(.065,.96,'HISTORICAL TEST PERIOD',fontsize=10,weight='bold',color='#58626b')
+    fig.text(.065,.91,'The first seven test days',fontsize=25,weight='bold',color='#262c30')
+    fig.text(.065,.865,'Observed reference CO and sensor-model predictions by target timestamp.',fontsize=11,color='#58626b')
+    start=frame.index[int(len(frame)*.85)].normalize()
+    grid=pd.date_range(start,periods=168,freq='h')
+    limits=[]
     for ax,h in zip(axes.flat,HORIZONS):
         result,pred=evaluate(frame,h); report['horizons'][str(h)]=result
         pred.to_csv(out/f'predictions_{h}h.csv',index=False)
-        sub=pred.head(168).set_index('target_time')
-        sub=sub.reindex(pd.date_range(sub.index.min(),sub.index.max(),freq='h'))
-        ax.plot(sub.index,sub.observed,label='Observed',color='#273c4a',linewidth=1.2)
-        ax.plot(sub.index,sub.predicted,label='Predicted',color='#147d74',linewidth=1.2)
-        ax.set(title='Same-hour estimation' if h==0 else f'{h}-hour forecast',ylabel='CO (mg/m³)')
-        ax.tick_params(axis='x',rotation=20); ax.legend(fontsize=8)
+        sub=pred.set_index('target_time').reindex(grid)
+        limits.extend(sub[['observed','predicted']].stack().tolist())
+        ax.plot(sub.index,sub.observed,label='Reference CO',color='#262c30',linewidth=1.15)
+        ax.plot(sub.index,sub.predicted,label='Sensor model',color='#17659a',linewidth=1.35,linestyle='--')
+        ax.set_title('Same-hour estimation' if h==0 else f'{h}-hour forecast',loc='left',fontsize=11,weight='bold')
+        ax.set_ylabel('mg/m³',fontsize=9)
+        ax.grid(color='#e3e7e9',linewidth=.6);ax.set_axisbelow(True)
+        for spine in ('top','right','left'):ax.spines[spine].set_visible(False)
+        ax.tick_params(axis='both',length=0,labelsize=9)
+    lo=min(0,float(np.floor(min(limits))));hi=max(1,float(np.ceil(max(limits))))
+    for ax in axes:ax.set_ylim(lo,hi);ax.set_xlim(grid[0],grid[-1])
+    axes[-1].xaxis.set_major_locator(mdates.DayLocator())
+    axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%d %b'))
+    fig.legend(*axes[0].get_legend_handles_labels(),loc='upper right',bbox_to_anchor=(.96,.847),ncol=2,frameon=False,fontsize=9)
+    fig.text(.065,.035,'Missing eligible target hours remain gaps. All four plots share the same time and concentration scales.',fontsize=9,color='#58626b')
     fig.savefig(out/'forecast_examples.png',dpi=160); plt.close(fig)
     (out/'metrics.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
     return report
