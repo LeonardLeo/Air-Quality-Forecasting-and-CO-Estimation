@@ -36,7 +36,7 @@ I compared a median baseline, ridge regression and histogram gradient boosting. 
 | 6 hours | Histogram gradient boosting | 1,292 | 0.7102 | 0.9679 | 0.4081 |
 | 24 hours | Ridge | 1,274 | 0.7634 | 0.9885 | 0.3747 |
 
-All four models beat the median baseline. I also wanted to know whether the forecasts were better than simply using the most recent available reference CO reading as the prediction. This is known as persistence.
+The selected model beat the median baseline at each horizon. I also wanted to know whether the forecasts were better than simply carrying forward the reference CO reading at the time the prediction was made, when that reading was available. This is known as persistence.
 
 | Horizon | Matched test hours | Sensor model MAE | Persistence MAE |
 | --- | ---: | ---: | ---: |
